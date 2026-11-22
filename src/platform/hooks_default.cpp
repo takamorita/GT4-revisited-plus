@@ -1,5 +1,5 @@
 // The platform hooks (platform/hooks.h) on the platforms without their own (platform/web/, platform/switch/): nothing.
-// background_thread also in a browser (the tests link it, without the web hooks' App).
+// background_thread and worker_cores also in a browser (the tests link them, without the web hooks' App).
 
 #if !defined(__SWITCH__)
 
