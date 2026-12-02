@@ -62,6 +62,9 @@ bool write_file(const fs::path& p, ByteSpan data, std::string* why) {
             return false;
         }
     }
+#if defined(__SWITCH__)
+    if (fs::exists(p, ec)) fs::remove(p, ec); // (libnx renames onto no existing file: the old one goes first)
+#endif
     fs::rename(tmp, p, ec);
     if (ec) {
         if (why) *why = "cannot replace " + p.filename().string() + ": " + ec.message();

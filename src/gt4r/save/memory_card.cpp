@@ -122,6 +122,9 @@ bool GameSave::write(const std::string& file, ByteSpan data) const {
         out.write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()));
         if (!out) return false;
     }
+#if defined(__SWITCH__)
+    if (fs::exists(path, ec)) fs::remove(path, ec); // (libnx renames onto no existing file: the old one goes first)
+#endif
     fs::rename(tmp, path, ec);
     return !ec;
 }
