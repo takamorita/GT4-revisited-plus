@@ -1,11 +1,13 @@
 #include "gt4r/race/animated_models.h"
 
 #include "base/log.h"
+#include "base/parallel_for.h"
 #include "gt4r/formats/model/mdls.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <exception>
 #include <future>
 #include <map>
 #include <set>
@@ -394,6 +396,23 @@ AnimatedModels::AnimatedModels(ByteSpan set, float color_scale, const gt3r::gtm1
         }
     };
     try {
+#if defined(__EMSCRIPTEN__)
+        // In a browser a thread's Worker goes back to the pool only when the main thread returns to the browser: a thread
+        // a batch would use up the pool within this load, and the next would never start. A few threads take all of them.
+        std::vector<Built> made(batches.size());
+        std::vector<std::exception_ptr> failed(batches.size());
+        gt3r::parallel_for(batches.size(), 4, [&](size_t k) {
+            try {
+                made[k] = build(batches[k]);
+            } catch (...) {
+                failed[k] = std::current_exception();
+            }
+        });
+        for (size_t i = 0; i < batches.size(); ++i) {
+            if (failed[i]) std::rethrow_exception(failed[i]);
+            store(batches[i], std::move(made[i]));
+        }
+#else
         // The batches on a few threads, stored in their order.
         const size_t ahead = std::clamp<size_t>(std::thread::hardware_concurrency() / 4, 1, 3);
         std::vector<std::future<Built>> made(batches.size());
@@ -403,6 +422,7 @@ AnimatedModels::AnimatedModels(ByteSpan set, float color_scale, const gt3r::gtm1
             store(batches[i], made[i].get());
             made[i] = {};
         }
+#endif
         for (Animated& a : models_) {
             if (a.layers.empty()) {
                 if (ends == 1)
