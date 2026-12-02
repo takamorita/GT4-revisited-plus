@@ -13,6 +13,7 @@
 #include "gt4r/menu/runtime_internal.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <cstdio>
 #include <map>

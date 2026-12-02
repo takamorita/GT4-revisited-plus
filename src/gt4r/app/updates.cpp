@@ -44,9 +44,9 @@ Updates& updates() {
 }
 
 bool Updates::enabled(App& app) {
-#if defined(__SWITCH__)
+#if defined(__SWITCH__) || defined(__EMSCRIPTEN__)
     (void)app;
-    return false; // (a homebrew build: no release to update to)
+    return false; // (a homebrew or browser build: no release to update to)
 #else
     return gt3r::to_lower(app.config().get("online", "update_check").value_or("on")) != "off";
 #endif

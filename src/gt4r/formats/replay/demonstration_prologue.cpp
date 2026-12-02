@@ -6,6 +6,7 @@
 #include "gt4r/sim/program.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 
 namespace gt4r::replay::prologue {

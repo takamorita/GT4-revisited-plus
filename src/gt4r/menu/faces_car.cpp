@@ -1,6 +1,7 @@
 #include "gt4r/menu/faces_car.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 
 namespace gt4r::menu {

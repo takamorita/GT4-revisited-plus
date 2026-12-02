@@ -163,7 +163,7 @@ void App::apply_frame_limit() {
     if (rate == frame_limit_) return;
     frame_limit_ = rate;
     if (rate > 0) SDL_SetHint(SDL_HINT_MAIN_CALLBACK_RATE, std::to_string(rate).c_str());
-    else SDL_ResetHint(SDL_HINT_MAIN_CALLBACK_RATE);
+    else SDL_SetHint(SDL_HINT_MAIN_CALLBACK_RATE, "0"); // ("0", not a reset: SDL's loops take it as no hint; in a browser it keeps vsync off them)
 }
 
 // The 3D views' size: the setting's, or the dynamic one under it. Pictures (--shot) keep the setting's.

@@ -32,6 +32,10 @@ if(IOS)
   set(GT3R_LIBTOOL_QUIET -no_warning_for_no_symbols)
 endif()
 
+if(EMSCRIPTEN)
+  include(cmake/Emscripten.cmake) # (before the dependencies: its compile flags are for every object)
+endif()
+
 # SDL3, zlib and libchdr, found or fetched the way GT3 Revisited does (iOS: always SDL built from source).
 include(${GT3R_DIR}/cmake/Dependencies.cmake)
 
@@ -51,6 +55,8 @@ endif()
 # (that file is written for the top of a tree, so it is not added as a subdirectory).
 file(GLOB_RECURSE GT3R_ENGINE_SOURCES CONFIGURE_DEPENDS ${GT3R_DIR}/src/*.cpp)
 list(FILTER GT3R_ENGINE_SOURCES EXCLUDE REGEX "/src/app/")
+# (the engine's browser hooks are its own app's: ours are src/gt4r/app/hooks_web.cpp)
+list(FILTER GT3R_ENGINE_SOURCES EXCLUDE REGEX "/src/platform/web/app_hooks_web\\.cpp$")
 add_library(gt3r_engine STATIC ${GT3R_ENGINE_SOURCES})
 target_include_directories(gt3r_engine PUBLIC ${GT3R_DIR}/src)
 target_link_libraries(gt3r_engine PUBLIC SDL3::SDL3 ZLIB::ZLIB chdr-static)

@@ -262,8 +262,15 @@ bool App::init(int argc, char** argv) {
     // macOS: in full screen the menu bar comes down at the screen's top as in other apps.
     SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_MENU_VISIBILITY, "1");
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight"); // phones and tablets: landscape, either way up
+#ifdef __EMSCRIPTEN__
+    // (a browser's renderer is always WebGL 2: the window made for it at once, or SDL makes it again, and at a display
+    // scale other than 100 % that one no longer follows the browser window)
+    const SDL_WindowFlags web_flags = SDL_WINDOW_OPENGL;
+#else
+    const SDL_WindowFlags web_flags = 0;
+#endif
     window_ = SDL_CreateWindow(kAppName, std::clamp(window_w, 320, 8192), std::clamp(window_h, 180, 8192),
-                               SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+                               SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | web_flags |
                                    (mobile             ? SDL_WINDOW_FULLSCREEN
                                     : run_.windowless  ? SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE
                                     : scripted_        ? SDL_WINDOW_NOT_FOCUSABLE
@@ -497,8 +504,9 @@ void App::show_open_dialog() {
     else LOG_WARN("No disc image (.iso or .chd) in %s", data_dir_.c_str());
     return;
 #endif
-#if defined(SDL_PLATFORM_IOS)
-    // iOS: the Files app's picker (SDL has no file dialog there); the image is read where it is, never copied.
+#if defined(SDL_PLATFORM_IOS) || defined(__EMSCRIPTEN__)
+    // iOS: the Files app's picker (SDL has no file dialog there); the image is read where it is, never copied. A browser:
+    // the page's picker.
     if (gt3r::platform::show_document_picker(window_, kDiscFilters, SDL_arraysize(kDiscFilters), [this](std::string path) {
             if (!path.empty()) request_disc(std::move(path));
         }))

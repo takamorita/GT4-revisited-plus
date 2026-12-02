@@ -6,6 +6,7 @@
 #include "gt4r/menu/game_internal.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <ctime>

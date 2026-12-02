@@ -11,6 +11,7 @@
 #include "gt4r/sim/ai/bspec_skill.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <bit>
 #include <cctype>
 #include <cstdio>

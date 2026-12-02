@@ -13,6 +13,7 @@
 #include "gt4r/sim/program_prologue.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 

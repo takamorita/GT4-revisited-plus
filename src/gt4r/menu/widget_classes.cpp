@@ -14,6 +14,7 @@
 #include "gt4r/menu/text_layout.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <cstdio>
 

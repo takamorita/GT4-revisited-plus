@@ -13,6 +13,7 @@
 #include "gt4r/sim/showroom.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <array>
 #include <cmath>
 #include <cstdio>
