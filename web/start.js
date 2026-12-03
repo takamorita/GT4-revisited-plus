@@ -139,7 +139,7 @@
   // --- Buttons --------------------------------------------------------------------------
   if (!self.crossOriginIsolated) {
     say(self.gt3rCoiPending ? 'Preparing the page…'
-      : 'This page must be served with the COOP/COEP headers (web/serve.mjs), or the browser must allow its service worker (coi-sw.js).');
+      : 'This page must be served with the COOP/COEP headers (web/README.md), or the browser must allow its service worker (coi-sw.js).');
   }
 
   remembered().then((rec) => {
