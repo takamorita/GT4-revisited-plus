@@ -39,8 +39,12 @@ inline void recover_replaced_files(const std::string& folder) {
     const std::string suffix = kOldSuffix;
     std::vector<fs::path> old;
     std::error_code ec;
-    for (fs::recursive_directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec))
-        if (it->path().string().ends_with(suffix)) old.push_back(it->path());
+    for (fs::recursive_directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        const fs::path name = it->path().filename();
+        // (no saves under these, and thousands of files in a texture pack or a dump)
+        if (it.depth() == 0 && (name == "mods" || name == "textures")) it.disable_recursion_pending();
+        else if (it->path().string().ends_with(suffix)) old.push_back(it->path());
+    }
     for (const fs::path& p : old) {
         const std::string name = p.string();
         const fs::path place = name.substr(0, name.size() - suffix.size());
