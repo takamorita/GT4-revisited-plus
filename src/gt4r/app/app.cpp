@@ -1,3 +1,4 @@
+#include "gt4r/save/replace_file.h"
 #include "gt4r/app/app.h"
 #include "gt4r/app/app_identity.h"
 #include "gt4r/app/online.h"
@@ -376,6 +377,9 @@ bool App::init(int argc, char** argv) {
     }
     if (scripted_) keep_pace_in_background();
     if (recorder_) apply_sound(); // (no music in a recording)
+#if defined(__SWITCH__)
+    save::recover_replaced_files(data_dir_);
+#endif
     if (disc_path.empty()) disc_path = config_.get("game", "disc").value_or("");
     if (!disc_path.empty()) last_error_ = open_disc(disc_path);
 #if defined(__SWITCH__)
@@ -499,9 +503,17 @@ void App::show_open_dialog() {
         return;
     }
 #if defined(__SWITCH__)
-    // (SDL has no file dialog on the Switch: the disc image goes in the data folder, sdmc:/switch/gt4r/)
-    if (const std::string path = sd_disc_path(); !path.empty()) request_disc(path);
-    else LOG_WARN("No disc image (.iso or .chd) in %s", data_dir_.c_str());
+    // (SDL has no file dialog on the Switch: the disc images go in the data folder, sdmc:/switch/gt4r/; each call asks for
+    // the one after the last asked for or open)
+    const std::vector<std::string> discs = sd_disc_paths();
+    if (discs.empty()) {
+        LOG_WARN("No disc image (.iso or .chd) in %s", data_dir_.c_str());
+        return;
+    }
+    if (sd_asked_.empty()) sd_asked_ = config_.get("game", "disc").value_or("");
+    const auto at = std::find(discs.begin(), discs.end(), sd_asked_);
+    sd_asked_ = at == discs.end() || at + 1 == discs.end() ? discs.front() : *(at + 1);
+    request_disc(sd_asked_);
     return;
 #endif
 #if defined(SDL_PLATFORM_IOS) || defined(__EMSCRIPTEN__)
@@ -516,23 +528,26 @@ void App::show_open_dialog() {
 }
 
 #if defined(__SWITCH__)
-// The first disc image (.iso, .chd; in name order) in the data folder, or "".
-std::string App::sd_disc_path() const {
-    int count = 0;
+// The disc images (.iso, .chd) at the top of the data folder, in name order. (A name beginning with '.' is none: a Mac
+// leaves "._name.iso" beside a file it copies.)
+std::vector<std::string> App::sd_disc_paths() const {
     std::vector<std::string> found;
-    if (char** names = SDL_GlobDirectory(data_dir_.c_str(), nullptr, 0, &count)) {
-        for (int i = 0; i < count; ++i) {
-            const std::string name = gt3r::to_lower(names[i]);
-            if (name.size() > 4 && (name.ends_with(".iso") || name.ends_with(".chd"))) found.emplace_back(names[i]);
-        }
-        SDL_free(names);
-    }
+    const auto add = [](void* user, const char* dir, const char* file) {
+        const std::string name = gt3r::to_lower(file);
+        if (name.size() > 4 && name[0] != '.' && (name.ends_with(".iso") || name.ends_with(".chd")))
+            static_cast<std::vector<std::string>*>(user)->push_back(std::string(dir) + file);
+        return SDL_ENUM_CONTINUE;
+    };
+    SDL_EnumerateDirectory(data_dir_.c_str(), add, &found);
     std::sort(found.begin(), found.end());
-    return found.empty() ? std::string() : data_dir_ + found.front();
+    return found;
 }
 
 void App::open_sd_disc() {
-    if (const std::string path = sd_disc_path(); !path.empty()) last_error_ = open_disc(path);
+    for (const std::string& path : sd_disc_paths()) {
+        last_error_ = open_disc(path);
+        if (last_error_.empty()) break;
+    }
     LOG_INFO("Start: disc %s", disc_ ? "open" : "none");
 }
 #endif

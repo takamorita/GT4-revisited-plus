@@ -3,7 +3,10 @@
 #include "gt4r/app/app.h"
 
 #include "platform/ios_files.h"
+#include "base/config.h"
 
+#include <string_view>
+#include <filesystem>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -353,6 +356,9 @@ struct FileWindow::Slot {
     std::mutex lock;
     bool answered = false;
     std::string path, error;
+#if defined(__EMSCRIPTEN__)
+    std::string download; // the name a file to write is downloaded as
+#endif
 };
 
 namespace {
@@ -366,6 +372,27 @@ template <class Slot> void SDLCALL on_answer(void* user, const char* const* file
     (*held)->answered = true;
 }
 
+#if defined(__SWITCH__)
+// The newest file in `dir` of one of the filters' extensions ("*" alone: any), or "".
+std::string newest_file(const std::string& dir, const SDL_DialogFileFilter* filters, int count) {
+    std::string wanted = ";";
+    for (int i = 0; i < count; ++i)
+        if (std::string_view(filters[i].pattern) != "*") wanted += gt3r::to_lower(filters[i].pattern) + ";";
+    std::string best;
+    std::filesystem::file_time_type when{};
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string name = it->path().filename().string();
+        const size_t dot = name.rfind('.');
+        if (name.empty() || name[0] == '.' || !it->is_regular_file(ec)) continue;
+        if (wanted != ";" && (dot == std::string::npos || wanted.find(";" + gt3r::to_lower(name.substr(dot + 1)) + ";") == std::string::npos)) continue;
+        const auto t = it->last_write_time(ec);
+        if (best.empty() || t > when) best = dir + name, when = t;
+    }
+    return best;
+}
+#endif
+
 } // namespace
 
 // A scripted run (and GT4R_DIALOG) answers by itself: no window opens over whoever is at the machine.
@@ -377,7 +404,8 @@ bool FileWindow::scripted(App& app) {
     return true;
 }
 
-#if defined(SDL_PLATFORM_IOS)
+#if defined(SDL_PLATFORM_IOS) || defined(__EMSCRIPTEN__)
+// A browser: the page's picker; a file to write is downloaded once written.
 // iOS: the Files app's pickers (SDL has none there), the file or folder read where it is; a file to write goes into the data
 // folder's exports (the Files app shows it there).
 namespace {
@@ -392,8 +420,15 @@ template <class Slot> std::function<void(std::string)> answer_slot(const std::sh
 
 void FileWindow::open_file(App& app, const SDL_DialogFileFilter* filters, int count) {
     if (slot_ || scripted(app)) return;
-#if defined(SDL_PLATFORM_IOS)
+#if defined(SDL_PLATFORM_IOS) || defined(__EMSCRIPTEN__)
     if (gt3r::platform::show_document_picker(app.window(), filters, count, answer_slot(slot_))) return;
+#elif defined(__SWITCH__)
+    // The Switch has no file window: the newest file of the asked kind in the data folder's import folder.
+    const std::string dir = app.data_dir() + "import/";
+    SDL_CreateDirectory(dir.c_str());
+    slot_->path = newest_file(dir, filters, count), slot_->answered = true;
+    if (slot_->path.empty()) slot_->error = "Put the file in " + dir + " first.";
+    return;
 #endif
     SDL_ShowOpenFileDialog(&on_answer<Slot>, new std::shared_ptr<Slot>(slot_), app.window(), filters, count, nullptr, false);
 }
@@ -408,10 +443,14 @@ void FileWindow::open_folder(App& app) {
 
 void FileWindow::save_file(App& app, const SDL_DialogFileFilter* filters, int count, const std::string& name) {
     if (slot_ || scripted(app)) return;
-#if defined(SDL_PLATFORM_IOS)
+#if defined(SDL_PLATFORM_IOS) || defined(__SWITCH__)
     const std::string dir = app.data_dir() + "exports/";
     SDL_CreateDirectory(dir.c_str());
     slot_->path = dir + name, slot_->answered = true;
+    return;
+#elif defined(__EMSCRIPTEN__)
+    SDL_CreateDirectory("/tmp/exports");
+    slot_->path = "/tmp/exports/" + name, slot_->download = name, slot_->answered = true;
     return;
 #endif
     SDL_ShowSaveFileDialog(&on_answer<Slot>, new std::shared_ptr<Slot>(slot_), app.window(), filters, count, name.c_str());
@@ -423,6 +462,10 @@ bool FileWindow::take(std::string& path, std::string& error) {
         const std::lock_guard<std::mutex> lock(slot_->lock);
         if (!slot_->answered) return false;
         path = slot_->path, error = slot_->error;
+#if defined(__EMSCRIPTEN__)
+        // (the caller writes the file in this iteration of the loop; the page downloads it after)
+        if (!slot_->download.empty()) gt3r::platform::download_after_write(path, slot_->download);
+#endif
     }
     slot_.reset();
     return true;

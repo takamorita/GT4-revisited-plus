@@ -6,7 +6,7 @@
 <title>GT4 Revisited Web</title>
 <script>
   // Served without the COOP/COEP headers (a static host such as GitHub Pages): coi-sw.js adds them, and the page
-  // reloads once under it. Served with them (web/serve.zig, web/serve.mjs) nothing is registered.
+  // reloads once under it. Served with them (web/serve.mjs) nothing is registered.
   (() => {
     const key = 'gt4r-coi-reload';
     try { if (self.crossOriginIsolated) sessionStorage.removeItem(key); } catch (e) {}

@@ -1,3 +1,4 @@
+#include "platform/hooks.h"
 #include "gt4r/audio/stream_voices.h"
 
 #include "base/log.h"
@@ -116,6 +117,7 @@ bool StreamVoices::play(const std::string& path, bool repeat, float level) {
     if (first < blocks) {
         cancel_ = std::make_shared<std::atomic<bool>>(false);
         loader_ = std::thread([this, from = *s, load, first, blocks, cancel = cancel_, path] {
+            gt3r::platform::background_thread();
             try {
                 for (size_t k = first; k < blocks && !cancel->load(); k += kChunk) {
                     load(from, k, std::min(blocks, k + kChunk));

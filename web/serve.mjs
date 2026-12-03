@@ -18,7 +18,7 @@ const types = {
 createServer((req, res) => {
   let path;
   try {
-    // (inside try so a bad %xx does not crash it. Check that it is inside root with relative: startsWith also let a neighbor such as dist2 through)
+    // (inside try so a bad %xx does not crash it. Inside root by relative(): a prefix test would let a neighbor such as dist2 through)
     path = resolve(root, '.' + decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
   } catch {
     res.writeHead(400).end('bad request');

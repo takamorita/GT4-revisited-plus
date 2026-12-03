@@ -1,3 +1,4 @@
+#include "platform/hooks.h"
 #include "gt4r/race/animated_models.h"
 
 #include "base/log.h"
@@ -418,7 +419,10 @@ AnimatedModels::AnimatedModels(ByteSpan set, float color_scale, const gt3r::gtm1
         std::vector<std::future<Built>> made(batches.size());
         for (size_t i = 0; i < batches.size(); ++i) {
             for (size_t k = i; k < batches.size() && k <= i + ahead; ++k)
-                if (!made[k].valid()) made[k] = std::async([&build, &b = batches[k]] { return build(b); });
+                if (!made[k].valid()) made[k] = std::async(std::launch::async, [&build, &b = batches[k]] {
+                        gt3r::platform::background_thread();
+                        return build(b);
+                    });
             store(batches[i], made[i].get());
             made[i] = {};
         }

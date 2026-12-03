@@ -129,6 +129,13 @@ private:
     gt3r::UiRect yes_r_{}, no_r_{};
 };
 
+// Whether the player can choose a folder in a window: not on the Switch and not in a browser (their rows are left out).
+#if defined(__SWITCH__) || defined(__EMSCRIPTEN__)
+inline constexpr bool kFolderWindows = false;
+#else
+inline constexpr bool kFolderWindows = true;
+#endif
+
 // The system's window that chooses a file or a folder. Its answer waits here until the page takes it (the window may outlive it). A
 // scripted run answers by the environment: GT4R_DIALOG=<path>.
 class FileWindow {

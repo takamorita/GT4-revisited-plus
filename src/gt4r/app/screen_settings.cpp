@@ -2,6 +2,7 @@
 // game's own settings (volumes, units, the race display, the picture, the aids, the button configurations). Kept in config.ini and
 // applied at once, except where a row says when.
 
+#include "platform/hooks.h"
 #include "gt4r/app/app.h"
 #include "gt4r/formats/db/mod_cars.h"
 #include "gt4r/formats/db/mod_makers.h"
@@ -51,6 +52,7 @@ public:
     enum class Stage { Reading, Planned, Installing, Done, Failed };
     InstallJob(std::string path, std::string mods_dir, std::string staging) : mods_dir_(std::move(mods_dir)), staging_(std::move(staging)) {
         thread_ = std::thread([this, path = std::move(path)] {
+            gt3r::platform::background_thread();
             zip_ = gt3r::ZipArchive::open(path, &error_);
             if (zip_) plan_ = gt3r::plan_mod_install(*zip_, gt3r::platform::picked_file_name(path), mods_dir_, &error_);
             stage_.store(plan_ ? Stage::Planned : Stage::Failed, std::memory_order_release);
@@ -63,6 +65,7 @@ public:
         thread_.join();
         stage_ = Stage::Installing;
         thread_ = std::thread([this] {
+            gt3r::platform::background_thread();
             const bool ok = gt3r::install_mod_archive(*zip_, *plan_, mods_dir_, staging_, &progress_, &error_);
             stage_.store(ok ? Stage::Done : Stage::Failed, std::memory_order_release);
         });
@@ -556,8 +559,11 @@ private:
             r.other = [this, a, path = k.path] { a->forget_disc(path), discs_known_ = false; }, r.other_hint = "off the list";
         }
         rows_.heading("Saves");
-        PageRow& saves = rows_.action("Save folder", app.save_dir_chosen() ? app.save_dir() : std::string("the data folder"), "choose another", [this, a] { folder_.open_folder(*a); });
-        if (app.save_dir_chosen()) saves.other = [this, a] { use_save_folder(*a, ""); }, saves.other_hint = "the data folder";
+        const std::string save_folder = app.save_dir_chosen() ? app.save_dir() : std::string("the data folder");
+        if (kFolderWindows) {
+            PageRow& saves = rows_.action("Save folder", save_folder, "choose another", [this, a] { folder_.open_folder(*a); });
+            if (app.save_dir_chosen()) saves.other = [this, a] { use_save_folder(*a, ""); }, saves.other_hint = "the data folder";
+        } else rows_.info("Save folder", save_folder);
         rows_.action("Saved games", "", "open the list", [a] { a->push(make_saves_screen(*a)); });
         // The server the races over the internet meet through (the offered one until another or none is chosen; the Multi-LAN
         // Race's page takes a name typed).
@@ -598,9 +604,12 @@ private:
         App* a = &app;
         Updates& up = updates();
         rows_.heading("Updates");
+#if !defined(__SWITCH__) && !defined(__EMSCRIPTEN__) // (no update check there: app/updates.cpp)
         rows_.choice("Check for updates", {"Only when asked", "At startup"}, Updates::enabled(app), [a](size_t i) { Updates::set_enabled(*a, i == 1); });
         rows_.action("Check now", up.status_text(), "ask " + Updates::server(app), [a] { updates().check_now(*a); });
+#endif
         rows_.info("This version", net::this_version().to_string());
+#if !defined(__SWITCH__) && !defined(__EMSCRIPTEN__)
         rows_.info("Latest release", (up.latest().known() ? up.latest().number() : std::string("unknown")) + (up.checked().empty() ? "" : "  (as of " + up.checked() + ")"));
         // (races through the relay server need it; the local network and addresses never do)
         rows_.info("Online play needs", up.min_online().known() ? "version " + up.min_online().number() + " or later" : "any version");
@@ -608,6 +617,7 @@ private:
         const bool due = up.prompt() != gt3r::net::UpdatePrompt::None;
         rows_.action("Download update", due ? "version " + up.latest().number() : up.known() ? std::string("up to date") : std::string("no release known"), "open the update", [] { updates().open_dialog(); }).enabled = due;
         rows_.action("Release notes", links.notes.empty() ? std::string("not known yet") : links.notes, "open the page", [] { updates().open_notes(); }).enabled = !links.notes.empty();
+#endif
         if (Presence::supported() && !Presence::app_id(app).empty()) {
             rows_.heading("Discord");
             rows_.choice("Show what you're playing", {"No", "Yes"}, Presence::enabled(app), [a](size_t i) { discord_status().set_enabled(*a, i == 1); });
@@ -650,8 +660,15 @@ private:
 
     void mods(App& app) {
         App* a = &app;
-        rows_.action("Install a mod", gt3r::platform::is_mobile() ? ".zip" : ".zip, or drop it on the window", "choose the file", [this, a] { archive_.open_file(*a, kZipFilters, SDL_arraysize(kZipFilters)); });
-        rows_.action("Mods folder", app.mods_dir(), "open it", [this, a] { show(*a, a->mods_dir()); });
+        rows_.action("Install a mod", gt3r::platform::is_mobile() || !kFolderWindows ? ".zip" : ".zip, or drop it on the window",
+#if defined(__SWITCH__)
+                     "the newest in import/",
+#else
+                     "choose the file",
+#endif
+                     [this, a] { archive_.open_file(*a, kZipFilters, SDL_arraysize(kZipFilters)); });
+        if (kFolderWindows) rows_.action("Mods folder", app.mods_dir(), "open it", [this, a] { show(*a, a->mods_dir()); });
+        else rows_.info("Mods folder", app.mods_dir());
         {
             const settings::Video v = app.video();
             rows_.choice("Texture packs", {"The game's own textures", "The mods' textures"}, v.texture_packs, [a](size_t i) {
@@ -664,15 +681,16 @@ private:
             question_.ask("Save the game's textures?", {"Every car's, course's and figure's texture as a PNG picture,", "a few minutes and about a gigabyte, into", Ui::elide(dump_dir(*a), 340)}, "Save", "Cancel",
                           [this, a] { dump_.start(*a, dump_dir(*a)); });
         });
-        rows_.action("Add a PCSX2 texture pack", "use its existing folder", "choose its folder", [this, a] {
-            if (pack_picking_) return;
-            if (a->scripted()) {
-                if (const char* path = SDL_getenv("GT4R_DIALOG")) register_pack(*a, path);
-                return;
-            }
-            pack_picking_ = gt3r::platform::start_folder_pick(a->window(), "", gt3r::platform::FolderUse::Saves);
-            if (!pack_picking_) say("A folder picker could not be shown.", true);
-        });
+        if (kFolderWindows)
+            rows_.action("Add a PCSX2 texture pack", "use its existing folder", "choose its folder", [this, a] {
+                if (pack_picking_) return;
+                if (a->scripted()) {
+                    if (const char* path = SDL_getenv("GT4R_DIALOG")) register_pack(*a, path);
+                    return;
+                }
+                pack_picking_ = gt3r::platform::start_folder_pick(a->window(), "", gt3r::platform::FolderUse::Saves);
+                if (!pack_picking_) say("A folder picker could not be shown.", true);
+            });
         if (!app.vfs() || app.vfs()->mods().empty()) return;
         rows_.heading("The upper one wins where two change the same file");
         for (const settings::ModPlace& place : places(app))

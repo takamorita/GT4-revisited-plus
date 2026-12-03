@@ -4,6 +4,7 @@
 // moves into the details to scroll them, Square changes the order, Triangle goes back. A click or a tap chooses a car or a tab,
 // the wheel or a finger's drag scrolls the list or the details.
 
+#include "platform/hooks.h"
 #include "gt4r/app/app.h"
 #include "gt4r/app/mod_car_pictures.h"
 #include "gt4r/formats/db/car_export.h"
@@ -97,7 +98,10 @@ public:
                 config.language = disc->info().language;
         }
         auto read = [vfs](const std::string& path) { return vfs->read(path); };
-        loading_ = std::async(std::launch::async, [read, config]() -> std::unique_ptr<CarDatabase> { return std::make_unique<CarDatabase>(read, config); });
+        loading_ = std::async(std::launch::async, [read, config]() -> std::unique_ptr<CarDatabase> {
+            gt3r::platform::background_thread();
+            return std::make_unique<CarDatabase>(read, config);
+        });
     }
 
     void on_event(App&, const SDL_Event&) override {}

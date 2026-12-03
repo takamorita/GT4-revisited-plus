@@ -1,6 +1,6 @@
 // A service worker for hosts that cannot send headers (GitHub Pages): it adds to the page's own files the
 // Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy headers the engine's threads need
-// (SharedArrayBuffer), as web/serve.zig and web/serve.mjs send them. index.html registers it only when the page
+// (SharedArrayBuffer), as web/serve.mjs sends them. index.html registers it only when the page
 // is not cross-origin isolated, and reloads once under it. Other origins' requests are left alone.
 'use strict';
 

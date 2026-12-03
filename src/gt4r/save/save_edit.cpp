@@ -1,3 +1,4 @@
+#include "gt4r/save/replace_file.h"
 #include "gt4r/save/save_edit.h"
 
 #include "gt4r/save/card_image.h"
@@ -62,10 +63,7 @@ bool write_file(const fs::path& p, ByteSpan data, std::string* why) {
             return false;
         }
     }
-#if defined(__SWITCH__)
-    if (fs::exists(p, ec)) fs::remove(p, ec); // (libnx renames onto no existing file: the old one goes first)
-#endif
-    fs::rename(tmp, p, ec);
+    replace_file(tmp, p, ec);
     if (ec) {
         if (why) *why = "cannot replace " + p.filename().string() + ": " + ec.message();
         std::error_code ignored;

@@ -1,3 +1,4 @@
+#include "platform/hooks.h"
 #include "gt4r/app/race_world.h"
 
 #include "gt4r/net/lan_rules.h"
@@ -82,7 +83,7 @@ void start_cars(render::GpuContext& gpu, std::vector<std::unique_ptr<CarJob>>& j
     for (size_t k = at; k < jobs.size() && k <= at + ahead; ++k) {
         CarJob& j = *jobs[k];
         if (j.made.valid() || !j.file) continue;
-        j.made = std::async([&gpu, &j] { return race::CarVisual::make_unuploaded(gpu, *j.file, j.pat ? ByteSpan(*j.pat) : ByteSpan{}, j.spec, j.options, j.label); });
+        j.made = std::async(std::launch::async, [&gpu, &j] { gt3r::platform::background_thread(); return race::CarVisual::make_unuploaded(gpu, *j.file, j.pat ? ByteSpan(*j.pat) : ByteSpan{}, j.spec, j.options, j.label); });
     }
 }
 // Job `at`'s car, on the GPU; the next few cars' shapes are decoded meanwhile.
@@ -363,7 +364,10 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
     }
     gadget_bodies_.reset(course_->gadgets(), course_->road());
     course_->set_gadget_bodies(&gadget_bodies_);
-    line_job_ = std::async(std::launch::async, [road = &course_->road()] { return race::RailLine(*road); });
+    line_job_ = std::async(std::launch::async, [road = &course_->road()] {
+        gt3r::platform::background_thread();
+        return race::RailLine(*road);
+    });
     build_simulation();
     open_license_scene();
     // The race's sound: every car, the course's ambience, the count and the music.

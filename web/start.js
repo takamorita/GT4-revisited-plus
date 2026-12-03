@@ -31,7 +31,7 @@
   let started = false;
   const bridges = new Map(); // /webdisc/<name> -> DiscBridge (picking the same name again closes the previous one)
   // Make a file readable as /webdisc/<name>. A disc gets a large cache; mod zips and saves get a small one.
-  // Picking the same name again closes the previous one (Worker and cache) (before, each pick added a Worker and up to 192 MB)
+  // Picking the same name again closes the previous one (Worker and cache)
   const open = async (file, isDisc = true) => {
     const b = await new DiscBridge(file, isDisc ? {} : { cacheBytes: 16 * 1024 * 1024 }).ready;
     const old = bridges.get(b.name);
@@ -139,7 +139,7 @@
   // --- Buttons --------------------------------------------------------------------------
   if (!self.crossOriginIsolated) {
     say(self.gt3rCoiPending ? 'Preparing the page…'
-      : 'This page must be served with the COOP/COEP headers (web/README.md), or the browser must allow its service worker (coi-sw.js).');
+      : 'This page must be served with the COOP/COEP headers (web/serve.mjs), or the browser must allow its service worker (coi-sw.js).');
   }
 
   remembered().then((rec) => {

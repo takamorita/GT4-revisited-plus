@@ -2,6 +2,7 @@
 // application lifecycle.
 
 #define SDL_MAIN_USE_CALLBACKS 1
+#include "base/log.h"
 #include "gt4r/app/app.h"
 #include "gt3r_version.h"
 #include "gt4r_version.h"
@@ -42,7 +43,10 @@ template <class F> SDL_AppResult logged(const char* what, F&& f) {
     try {
         return f();
     } catch (const std::exception& e) {
-        std::printf("App::%s threw: %s\n", what, e.what());
+        LOG_ERROR("App::%s threw: %s", what, e.what());
+        return SDL_APP_FAILURE;
+    } catch (...) {
+        LOG_ERROR("App::%s threw something that is no exception", what);
         return SDL_APP_FAILURE;
     }
 #else
