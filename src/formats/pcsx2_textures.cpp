@@ -8,6 +8,11 @@
 
 #include <SDL3/SDL.h>
 
+#if defined(__EMSCRIPTEN__) && defined(__wasm_simd128__)
+// (first: xxhash includes it with `inline` redefined, which the emscripten.h it brings cannot take)
+#include <arm_neon.h>
+#endif
+
 #define XXH_INLINE_ALL
 #include "../../third_party/xxhash/xxhash.h"
 
