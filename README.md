@@ -1,3 +1,28 @@
+# GT4 Revisited Plus
+
+A fork of [GT4 Revisited](https://github.com/matt-pulsipher/GT4-revisited) with a Nintendo Switch build and a build
+for browsers.
+
+| Play | |
+|---|---|
+| On the Nintendo Switch (homebrew) | `gt4r-switch.zip` from this fork's [Releases](https://github.com/takamorita/GT4-revisited-plus/releases) ([docs/SWITCH.md](docs/SWITCH.md)) |
+| In a browser (Chrome or Edge on a computer) | <https://takamorita.github.io/GT4-revisited-plus/> ([docs/BROWSER.md](docs/BROWSER.md)) |
+| On Windows, macOS, Linux, Android, Meta Quest and PC VR | GT4 Revisited's [Releases](https://github.com/matt-pulsipher/GT4-revisited/releases) |
+
+| Branch | |
+|---|---|
+| `main` | the Switch and browser builds, on GT4 Revisited v0.1.4 |
+| `engine` | the engine (`engine/gt3r`): GT3 Revisited v0.9.3 with the Switch and browser changes |
+| `master` | GT4 Revisited's, unchanged |
+
+The fork is MIT, as GT4 Revisited. The releases are built by hand.
+
+---
+
+*Below is GT4 Revisited's README, unchanged. The packages under "Installing" are on
+[GT4 Revisited's Releases](https://github.com/matt-pulsipher/GT4-revisited/releases) page; this fork's Releases have
+the Switch and browser builds.*
+
 # GT4 Revisited
 
 A reimplementation of Gran Turismo 4 for modern platforms, built on
